@@ -10,6 +10,22 @@ shipyard is pinned by ref, so a version here is a tag you can point `uses:` at.
 are live while the projection shape is piloted: `v1` is the workflow-only shape,
 `v2` is everything below.
 
+## Unreleased
+
+### Fixed
+
+- **`validate` passes a plugin with files in `bin/`.** Since Claude Code
+  2.1.346 the validator notes that claude.ai refuses such a plugin, in one
+  headerless line under a `Validating plugin: <root>/bin` section of its own,
+  and still passes it. shipyard read that line as one it couldn't classify and
+  failed the plugin. It's now a note, which never gates; the pass line counts
+  it the way it counts advice. A headerless line under any other section still
+  fails.
+- **`validate` passes a skill that declares hooks.** Claude Code 2.1.348 lists
+  them under a `Runs:` block beside `Provides:`, and shipyard failed the plugin
+  on a block it didn't know. `Runs:` is now inventory, which never gates.
+  `actions/project` pins the validator at 2.1.348 (from 2.1.326).
+
 ## 2.14.0
 
 ### Added

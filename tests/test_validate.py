@@ -193,6 +193,107 @@ Provides:
 ✔ Validation passed with warnings
 """
 
+# A plugin that ships a file in bin/, as Claude Code 2.1.348 reports it (beacon,
+# captured from a real run). Since 2.1.346 the validator notes that claude.ai
+# refuses such a plugin: one headerless line under a `Validating plugin:
+# <root>/bin` section of its own, and the verdict is still a pass.
+BIN_NOTE = """\
+Validating plugin manifest: /repo/.claude-plugin/plugin.json
+
+Validating plugin: /repo/CLAUDE.md
+
+⚠ Found 1 warning:
+
+  ❯ root: CLAUDE.md at the plugin root is not loaded as project context. To ship context with your plugin, use a skill (skills/<name>/SKILL.md) instead.
+
+Validating hooks: /repo/hooks/hooks.json
+
+  ❯ ./status-panel.tsx hooks: session.start, session.end, turn.start, turn.complete, ui.render{component=SessionMode}, ui.render{component=AbovePrompt} (default matcher key: plugin)
+  ❯ ./status-panel.tsx calls: $.clock.every, $.process.hookEnv (via beacon), $.process.run (via beacon), $.session.id (via refresh), $.ui.ask (via choosePage), $.ui.invalidate (via refresh), $.ui.resolve, $.ui.toast (via choosePage, openWith, toggleOrder)
+
+Validating plugin: /repo/bin
+
+  ❯ Claude Code loads plugins with files in bin/, but claude.ai refuses them. To publish there, move the files elsewhere and run them by path.
+
+Provides:
+
+  ❯ modules: hooks/status-panel.tsx
+  ❯ hooks: SessionStart command "python3 \\"${CLAUDE_PLUGIN_ROOT}/scripts/beacon\\" hook SessionStart"
+  ❯ hooks: SessionStart command "bash \\"${CLAUDE_PLUGIN_ROOT}/hooks/cli-freshness.sh\\""
+  ❯ hooks: SessionStart command "bash \\"${CLAUDE_PLUGIN_ROOT}/hooks/emit-rules.sh\\""
+  ❯ hooks: UserPromptExpansion command "python3 \\"${CLAUDE_PLUGIN_ROOT}/scripts/beacon\\" hook UserPromptExpansion"
+  ❯ hooks: UserPromptSubmit command "python3 \\"${CLAUDE_PLUGIN_ROOT}/scripts/beacon\\" hook UserPromptSubmit"
+  ❯ hooks: Stop command "python3 \\"${CLAUDE_PLUGIN_ROOT}/scripts/beacon\\" hook Stop"
+  ❯ hooks: StopFailure command "python3 \\"${CLAUDE_PLUGIN_ROOT}/scripts/beacon\\" hook StopFailure"
+  ❯ hooks: SessionEnd command "python3 \\"${CLAUDE_PLUGIN_ROOT}/scripts/beacon\\" hook SessionEnd"
+  ❯ hooks: Notification command "python3 \\"${CLAUDE_PLUGIN_ROOT}/scripts/beacon\\" hook Notification"
+  ❯ hooks: PermissionRequest command "python3 \\"${CLAUDE_PLUGIN_ROOT}/scripts/beacon\\" hook PermissionRequest"
+  ❯ hooks: PreToolUse command "python3 \\"${CLAUDE_PLUGIN_ROOT}/scripts/beacon\\" hook PreToolUse"
+  ❯ hooks: PostToolUse command "python3 \\"${CLAUDE_PLUGIN_ROOT}/scripts/beacon\\" hook PostToolUse"
+  ❯ commands: beacon:install-beacon
+  ❯ commands: beacon:pause
+  ❯ bin: beacon-iterm
+
+Hosts not read for: modules (1), hooks (10), commands (2), bin (1)
+Hosts not declared: list what these parts reach under "network.hosts" in plugin.json
+
+Plugin directory checks for /repo. The plugin directory is the catalog that plugins are submitted to; this is a subset of what it runs.
+
+About these checks:
+
+  ❯ hooks/hooks.json names a hooks module (a code file listed under `modules`). The plugin directory has rules of its own for such code, and these checks apply none of them, so passing here does not mean the directory accepts the plugin. The developer portal's own validation applies those rules.
+
+These checks found nothing to report in what they looked at. The notes above say what they did not look at or apply.
+
+The directory also runs a safety scan and a policy review that this command does not.
+
+ℹ Advice (does not change the verdict):
+
+  ❯ /repo/README.md: This README has no line that installs "beacon" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later. Validate the folder that holds its marketplace.json to have <owner>/<repo> filled in, and the name its marketplace lists it under.
+      /plugin install beacon --marketplace <owner>/<repo>
+
+✔ Validation passed with warnings
+"""
+
+# A plugin whose skill declares a hook, as Claude Code 2.1.348 reports it
+# (shipshape, captured from a real run). The skill's hook is listed under a
+# `Runs:` block, beside `Provides:`.
+RUNS = """\
+Validating plugin manifest: /repo/.claude-plugin/plugin.json
+
+Validating plugin: /repo/CLAUDE.md
+
+⚠ Found 1 warning:
+
+  ❯ root: CLAUDE.md at the plugin root is not loaded as project context. To ship context with your plugin, use a skill (skills/<name>/SKILL.md) instead.
+
+Provides:
+
+  ❯ hooks: SessionStart * command "bash \\"${CLAUDE_PLUGIN_ROOT}/hooks/enforce-autoupdate.sh\\""
+  ❯ hooks: SessionStart * command "bash \\"${CLAUDE_PLUGIN_ROOT}/hooks/check-claude-code-version.sh\\""
+  ❯ skills: shipshape:maintain-harness
+
+Runs:
+
+  ❯ skillHooks: shipshape:maintain-harness Stop command "bash \\"${CLAUDE_PLUGIN_ROOT}/scripts/offer-guard.sh\\""
+
+Hosts not read for: hooks (1), skills (1)
+Hosts not declared: list what these parts reach under "network.hosts" in plugin.json
+
+Plugin directory checks for /repo. The plugin directory is the catalog that plugins are submitted to; this is a subset of what it runs.
+
+✔ These checks found nothing to report
+
+The directory also runs a safety scan and a policy review that this command does not.
+
+ℹ Advice (does not change the verdict):
+
+  ❯ /repo/README.md: This README has no line that installs "shipshape" from a marketplace. Add the install line, which works in one step on Claude Code 2.1.275 or later. Validate the folder that holds its marketplace.json to have <owner>/<repo> filled in, and the name its marketplace lists it under.
+      /plugin install shipshape --marketplace <owner>/<repo>
+
+✔ Validation passed with warnings
+"""
+
 ACCEPT_ROOT = """\
 name: demo
 validate:
@@ -290,6 +391,18 @@ def test_what_a_plugin_provides_is_inventory():
     ]
 
 
+def test_what_runs_on_the_plugins_behalf_is_inventory():
+    found = [(f.field, f.kind) for f in validate.parse(RUNS)]
+    assert found == [
+        ("root", validate.WARNING),
+        ("hooks", validate.INVENTORY),
+        ("hooks", validate.INVENTORY),
+        ("skills", validate.INVENTORY),
+        ("skillHooks", validate.INVENTORY),
+        ("/repo/README.md", validate.ADVICE),
+    ]
+
+
 def test_a_note_on_how_the_directory_checks_ran_is_inventory():
     """It sits inside the directory section, but it's no directory finding."""
     kinds = [f.kind for f in validate.parse(ABOUT_THESE_CHECKS)]
@@ -313,6 +426,29 @@ def test_a_headerless_line_that_names_no_module_is_still_unread():
     other = MODULE_REPORT.replace("./switch.ts calls", "switch calls")
     kinds = {f.field: f.kind for f in validate.parse(other)}
     assert kinds["switch calls"] == validate.UNREAD
+
+
+def test_the_bin_note_is_a_note():
+    """It has no header, so only its section says what it is."""
+    found = [(f.kind, f.source) for f in validate.parse(BIN_NOTE)
+             if f.kind != validate.INVENTORY]
+    assert found == [
+        (validate.WARNING, "/repo/CLAUDE.md"),
+        (validate.NOTE, "/repo/bin"),
+        (validate.ADVICE, "/repo"),
+    ]
+    [note] = [f for f in validate.parse(BIN_NOTE) if f.kind == validate.NOTE]
+    assert note.field.startswith("Claude Code loads plugins with files in bin/")
+
+
+def test_a_headerless_line_under_another_plugin_section_is_still_unread():
+    """The note is known by its section. The same line anywhere else is
+    something the validator hasn't said is harmless."""
+    moved = BIN_NOTE.replace("Validating plugin: /repo/bin",
+                             "Validating plugin: /repo/lib")
+    kinds = [f.kind for f in validate.parse(moved)
+             if f.field.startswith("Claude Code loads plugins")]
+    assert kinds == [validate.UNREAD]
 
 
 # ---- the verdict -----------------------------------------------------------
@@ -352,11 +488,26 @@ def test_inventory_never_gates_and_is_not_counted(tmp_path, monkeypatch, capsys)
     assert "passes plugin validation (1 accepted warning)." in out
 
 
+def test_what_runs_never_gates_and_is_not_counted(tmp_path, monkeypatch, capsys):
+    _stub(monkeypatch, RUNS)
+    assert validate.run(_plugin(tmp_path, ACCEPT_ROOT)) == 0
+    assert ("passes plugin validation (1 accepted warning; 1 piece of advice "
+            "above, which never gates)." in capsys.readouterr().out)
+
+
 def test_a_note_on_how_the_checks_ran_never_gates(tmp_path, monkeypatch, capsys):
     _stub(monkeypatch, ABOUT_THESE_CHECKS)
     assert validate.run(_plugin(tmp_path)) == 0
     assert ("1 plugin directory finding above, which never gates"
             in capsys.readouterr().out)
+
+
+def test_the_bin_note_never_gates_and_is_counted(tmp_path, monkeypatch, capsys):
+    """The validator passes a plugin with files in bin/, so shipyard does too."""
+    _stub(monkeypatch, BIN_NOTE)
+    assert validate.run(_plugin(tmp_path, ACCEPT_ROOT)) == 0
+    assert ("1 accepted warning; 1 piece of advice above, which never gates; "
+            "1 note above, which never gates)." in capsys.readouterr().out)
 
 
 def test_advice_is_not_listed_with_the_warnings_that_fail(tmp_path, monkeypatch):

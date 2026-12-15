@@ -265,7 +265,9 @@ An **error** is never acceptable. An unknown field is a judgment call; a wrong-t
 
 **Advice** never gates. The validator prints it under `ℹ Advice (does not change the verdict):` and leaves its exit code alone, even with `--strict`; the README install line it suggests is one example. shipyard does the same: the advice stays in the printed report, and the pass line counts it. Advice can't be accepted, since there is nothing to excuse.
 
-**Inventory** never gates either, and isn't counted. Since Claude Code 2.1.326 the validator lists what the plugin provides under `Provides:` (one line per skill or hook), and notes how it ran the directory checks under `About these checks:` (such as the repository root a README was taken from). Neither says anything is wrong with the plugin.
+**Inventory** never gates either, and isn't counted. Since Claude Code 2.1.326 the validator lists what the plugin provides under `Provides:` (one line per skill or hook), and notes how it ran the directory checks under `About these checks:` (such as the repository root a README was taken from). Since 2.1.348 it also lists what runs on the plugin's behalf under `Runs:`, such as a hook a skill declares in its frontmatter. None of them says anything is wrong with the plugin.
+
+**A note** never gates either, and is counted the way advice is. Since Claude Code 2.1.346 the validator notes a plugin that ships files in `bin/`: Claude Code loads it, but claude.ai refuses it, and the verdict stays a pass. The note has no block header; it's one line under a section of its own, `Validating plugin: <root>/bin`, and that section is what shipyard reads it by. The same line under any other section is unread.
 
 A finding under any other block header fails the gate, naming the header. Whether a finding gates depends on its block, and a block shipyard doesn't recognize is one it can't classify without guessing.
 

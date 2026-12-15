@@ -43,11 +43,19 @@ Claude Code 2.1.326 the validator lists what the plugin provides (`Provides:`,
 one line per skill or hook) and, inside the directory section, notes how it ran
 the checks (`About these checks:`, such as which repository root a README was
 taken from). Neither says anything is wrong, so neither gates or is counted.
+Since 2.1.348 it lists what runs on the plugin's behalf beyond that (`Runs:`,
+such as a hook a skill declares in its frontmatter), which is inventory too.
 A hooks module's report is inventory too: under `hooks/hooks.json`, with no
 header, one line per thing the validator read off the module (`./register.ts
 hooks: session.start`, `./register.ts calls: $.ui.toast`). What the module's own
 type check finds is reported under a section of its own, in an ordinary warning
 block, and gates like any other warning.
+
+A **note** never fails either. Since Claude Code 2.1.346 the validator notes a
+plugin that ships files in `bin/`: Claude Code loads it, but claude.ai refuses
+it. The note has no header; it's one line under a section of its own,
+`Validating plugin: <root>/bin`, and the verdict stays a pass. It's reported and
+counted the way advice is. Any other headerless line is still UNREAD.
 """
 from __future__ import annotations
 
@@ -83,12 +91,19 @@ FINDING = "❯"       # ❯
 # A finding under a header this grammar doesn't name is UNREAD and fails the
 # gate: whether it should gate depends on a kind only the validator knows, and
 # borrowing the previous block's would be a guess.
-ERROR, WARNING, ADVICE, DIRECTORY, INVENTORY, UNREAD = (
-    "error", "warning", "advice", "directory", "inventory", "unread")
-INVENTORY_HEADERS = ("Provides:", "About these checks:")
+ERROR, WARNING, ADVICE, DIRECTORY, INVENTORY, NOTE, UNREAD = (
+    "error", "warning", "advice", "directory", "inventory", "note", "unread")
+INVENTORY_HEADERS = ("Provides:", "Runs:", "About these checks:")
 # A headerless line naming a hooks module (`./register.ts hooks: …`) is that
 # module's report. The suffixes are gen_hooks_json.MODULE_SUFFIXES.
 MODULE_REPORT = re.compile(r"^\./\S+\.(?:ts|tsx|js|mjs) ")
+# A headerless line under `Validating plugin: <root>/bin` is the validator's note
+# that claude.ai refuses a plugin with files in bin/. Claude Code loads it, and
+# the verdict stays a pass, so it never gates. The section, not the wording,
+# identifies it: a reworded note still lands here, and a headerless line in any
+# other section stays UNREAD.
+NOTE_SECTION = "plugin"
+NOTE_DIR = "bin"
 
 # Every report ends in one of these. Requiring it is what separates "the
 # validator looked and found nothing" from "something else ran": a first-run
@@ -123,6 +138,7 @@ def parse(output: str) -> list[Finding]:
     """
     findings: list[Finding] = []
     source = ""
+    section = ""
     header = ""
     kind = UNREAD
     directory = False
@@ -131,11 +147,13 @@ def parse(output: str) -> list[Finding]:
         if not line:
             continue
         if line.startswith(SECTION):
-            source = line.split(":", 1)[1].strip() if ":" in line else ""
+            section, _, source = line[len(SECTION):].partition(":")
+            section, source = section.strip(), source.strip()
             header, kind, directory = "", UNREAD, False
             continue
         if line.startswith(DIRECTORY_SECTION):
             source = line[len(DIRECTORY_SECTION):].split(". ", 1)[0]
+            section = ""
             header, kind, directory = "", UNREAD, True
             continue
         if line.startswith(DIRECTORY_END):
@@ -147,6 +165,8 @@ def parse(output: str) -> list[Finding]:
             found = kind
             if not header and MODULE_REPORT.match(field):
                 found = INVENTORY
+            elif not header and _is_bin_section(section, source):
+                found = NOTE
             findings.append(Finding(found, field.strip(), message.strip(),
                                     source, header))
             continue
@@ -160,6 +180,11 @@ def parse(output: str) -> list[Finding]:
         if directory and kind in (ERROR, WARNING):
             kind = DIRECTORY
     return findings
+
+
+def _is_bin_section(section: str, source: str) -> bool:
+    return (section == NOTE_SECTION
+            and re.split(r"[\\/]", source.rstrip("/\\"))[-1] == NOTE_DIR)
 
 
 def _block_kind(header: str) -> str:
@@ -305,6 +330,10 @@ def run(root: str | pathlib.Path | None = None) -> int:
     if advice:
         notes.append(f"{advice} piece{'' if advice == 1 else 's'} of advice "
                      f"above, which never gates")
+    noted = sum(1 for f in findings if f.kind == NOTE)
+    if noted:
+        notes.append(f"{noted} note{'' if noted == 1 else 's'} above, which "
+                     f"never {'gates' if noted == 1 else 'gate'}")
     listing = sum(1 for f in findings if f.kind == DIRECTORY)
     if listing:
         notes.append(f"{listing} plugin directory finding"
