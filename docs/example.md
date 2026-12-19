@@ -70,10 +70,10 @@ If the tooltip reads wrong, you fix the `SKILL.md` — the one place that descri
 
 ## Hooks carry their own one-liner
 
-Each hook's `description:` lives beside it in `hooks/hooks.yml`, and `gen-describe` combines it with the event wiring `gen-hooks-json` projected into `hooks.json`. For a plugin whose hook delegates to an engine script, the wiring surfaces it — ClaudeWatch's watchdog, for instance:
+Each hook's `description:` lives beside it in `hooks/hooks.yml`, and `gen-describe` combines it with the event wiring `gen-hooks-json` projected into `hooks.json`. For a plugin whose hook delegates to an engine script, the wiring surfaces it — lookout's watchdog, for instance:
 
 ```
-PreToolUse→watchdog (Bash, Write|Edit); SessionStart→cli-freshness, emit-rules
+PreToolUse→watchdog (Bash|Monitor, Write|Edit), unattended (AskUserQuestion); SessionStart→emit-rules, overrides; UserPromptSubmit→unattended; PostToolUse→unattended (Skill); PermissionRequest→unattended.
 ```
 
 ## Converting your own plugin

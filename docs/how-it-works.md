@@ -115,7 +115,7 @@ Each generator reads a plugin's canonical source and writes a committed artifact
 
   A **dependency** resolves to its docs on the hub by name, which is also what marks it as a peer: peers lead the table and carry their own mark, while a project documenting itself elsewhere declares a `url`, reads as outbound, and sorts to the bottom.
 
-  A plugin can publish pages this build has no renderer for — ClaudeWatch's `rules.md` and `prompts.md`, a block/ask reference table and a permission-prompt gallery built from its own `watches/*.yml`, which nothing here knows how to read. **`docs: pre_render:`** names the command(s) that produce them, run from the plugin root before anything else in this list — including the link check below, which scans every page under `docs/` and would otherwise see a page one of these commands hasn't written yet as a dead link rather than one that's merely late.
+  A plugin can publish pages this build has no renderer for — lookout's `rules.md` and `prompts.md`, a block/ask reference table and a permission-prompt gallery built from its own `watches/*.yml`, which nothing here knows how to read. **`docs: pre_render:`** names the command(s) that produce them, run from the plugin root before anything else in this list — including the link check below, which scans every page under `docs/` and would otherwise see a page one of these commands hasn't written yet as a dead link rather than one that's merely late.
 
   ```yaml
   docs:
