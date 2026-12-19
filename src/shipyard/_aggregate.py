@@ -76,37 +76,94 @@ def source_url(manifest: dict) -> Callable[[str], str]:
     return url
 
 
-def roster(root: str | pathlib.Path | None = None) -> list[tuple[str, str]]:
-    """The declared plugins as ``(name, source_url)`` pairs, in declared order.
+# What a roster entry may say besides its name. Both are about where the plugin
+# sits and whether the catalog shows it, never about what it is: that stays in
+# the plugin's own plugin.yml.
+ENTRY_FIELDS = ("name", "path", "catalog")
+
+
+def _entry_fields(entry: object) -> dict:
+    """One roster entry as ``{name, path, catalog}``.
+
+    Most entries are a plain name. A mapping is for the two things only the
+    roster can say: ``path``, the plugin's folder inside its repository when it
+    isn't the root (Claude Code installs it as a ``git-subdir`` source), and
+    ``catalog: false``, for a plugin the marketplace installs but the catalog
+    page doesn't show."""
+    if isinstance(entry, str):
+        return {"name": entry, "path": "", "catalog": True}
+    if not isinstance(entry, dict) or not isinstance(entry.get("name"), str) \
+            or not entry["name"]:
+        raise SystemExit(
+            f"shipyard: {MANIFEST} plugins: takes plain names, or a mapping with "
+            f"a name: and {', '.join(ENTRY_FIELDS[1:])}, but got {entry!r} — "
+            "a plugin's own plugin.yml carries everything else about it")
+    extra = sorted(set(entry) - set(ENTRY_FIELDS))
+    if extra:
+        raise SystemExit(
+            f"shipyard: {MANIFEST} plugins: {entry['name']} sets {', '.join(extra)}; "
+            f"an entry takes only {', '.join(ENTRY_FIELDS)} — a plugin's own "
+            "plugin.yml carries everything else about it")
+    path = entry.get("path", "")
+    if not isinstance(path, str) or path.startswith("/") or ".." in path.split("/"):
+        raise SystemExit(
+            f"shipyard: {MANIFEST} plugins: {entry['name']} path: must be a folder "
+            f"inside its repository, got {path!r}")
+    catalog = entry.get("catalog", True)
+    if not isinstance(catalog, bool):
+        raise SystemExit(
+            f"shipyard: {MANIFEST} plugins: {entry['name']} catalog: must be true "
+            f"or false, got {catalog!r}")
+    return {"name": entry["name"], "path": path.strip("/"), "catalog": catalog}
+
+
+def entries(root: str | pathlib.Path | None = None) -> list[dict]:
+    """The declared plugins as ``{name, url, path, catalog}``, in declared order.
 
     Reads only plugins.yml — no spoke checkout required.
 
     The roster is hand-written, and every malformed shape it can take produces a
     plausible-looking result rather than an obvious one: a scalar `plugins:`
-    iterates its characters, a mapping entry formats into the URL, an undeclared
+    iterates its characters, a stray key formats into the URL, an undeclared
     `{owner}` leaves an empty path segment. Each is rejected here, because the
     symptom otherwise surfaces much later as a confusing error about a plugin
     nobody wrote down — or as a published catalog that is quietly wrong."""
     manifest = load_manifest(root)
     url = source_url(manifest)
-    names = manifest.get("plugins")
-    if not names:
+    declared = manifest.get("plugins")
+    if not declared:
         raise SystemExit(f"shipyard: {MANIFEST} declares no plugins:")
-    if not isinstance(names, list):
+    if not isinstance(declared, list):
         raise SystemExit(
             f"shipyard: {MANIFEST} plugins: must be a list of names, "
-            f"got a {type(names).__name__}")
-    for entry in names:
-        if not isinstance(entry, str):
-            raise SystemExit(
-                f"shipyard: {MANIFEST} plugins: takes plain names, but got {entry!r} — "
-                "a plugin's own plugin.yml carries everything else about it")
+            f"got a {type(declared).__name__}")
+    out = [_entry_fields(e) for e in declared]
+    names = [e["name"] for e in out]
     repeated = sorted({n for n in names if names.count(n) > 1})
     if repeated:
         raise SystemExit(
             f"shipyard: {MANIFEST} lists {', '.join(repeated)} more than once")
+    for e in out:
+        e["url"] = url(e["name"])
+    return out
 
-    return [(n, url(n)) for n in names]
+
+def roster(root: str | pathlib.Path | None = None) -> list[tuple[str, str]]:
+    """The declared plugins as ``(name, source_url)`` pairs, in declared order."""
+    return [(e["name"], e["url"]) for e in entries(root)]
+
+
+def unlisted(root: str | pathlib.Path | None = None) -> set[str]:
+    """The rostered plugins the catalog page leaves out (``catalog: false``)."""
+    return {e["name"] for e in entries(root) if not e["catalog"]}
+
+
+def spoke_dir(name: str, root: str | pathlib.Path | None = None) -> pathlib.Path:
+    """The folder a plugin's plugin.yml sits in, in its sibling checkout: the
+    checkout itself, or the roster's ``path:`` inside it."""
+    path = next((e["path"] for e in entries(root) if e["name"] == name), "")
+    checkout = workspace(root) / name
+    return checkout / path if path else checkout
 
 
 def retired(root: str | pathlib.Path | None = None) -> list[tuple[str, str]]:
@@ -134,7 +191,7 @@ def load_spoke(name: str, root: str | pathlib.Path | None = None) -> dict:
     A rostered plugin with no readable descriptor is a hard error: the aggregate
     artifacts are projections of the spokes, so a missing one would silently
     publish an incomplete catalog."""
-    path = workspace(root) / name / "plugin.yml"
+    path = spoke_dir(name, root) / "plugin.yml"
     if not path.exists():
         raise SystemExit(
             f"shipyard: {name} is on the roster but has no plugin.yml at {path} — "
@@ -215,7 +272,10 @@ def grouped(root: str | pathlib.Path | None = None) -> list[tuple[str, str, int]
         return []
     keys = {g["key"] for g in declared}
     members: dict[str, list[str]] = {g["key"]: [] for g in declared}
+    hidden = unlisted(root)
     for name, spec in load_spokes(root).items():
+        if name in hidden:
+            continue
         key = (spec.get("suite") or {}).get("group")
         if not key:
             raise SystemExit(

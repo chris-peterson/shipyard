@@ -24,7 +24,7 @@ from collections.abc import Callable
 
 import yaml
 
-from ._aggregate import MANIFEST, groups, load_manifest, workspace
+from ._aggregate import MANIFEST, entries, groups, load_manifest, spoke_dir, unlisted
 from ._common import load_mapping
 
 SECRET = "MARKETPLACE_DISPATCH_TOKEN"
@@ -100,7 +100,8 @@ def checks(name: str, root: pathlib.Path) -> list[Check]:
     keys = [g["key"] for g in groups(root)]
     homepage = f"https://{owner}.github.io/{name}/#/"
 
-    descriptor = workspace(root) / name / "plugin.yml"
+    rostered = [e["name"] for e in entries(root)] if manifest.get("plugins") else []
+    descriptor = spoke_dir(name, root) / "plugin.yml"
     if not descriptor.exists():
         return [("plugin.yml", False,
                  f"no {descriptor}; clone {repo} beside {root.name}")]
@@ -116,7 +117,7 @@ def checks(name: str, root: pathlib.Path) -> list[Check]:
 
     readme = root / "README.md"
     rows: list[Check] = [
-        ("suite.group", group in keys,
+        ("suite.group", group in keys or (name in rostered and name in unlisted(root)),
          f"plugin.yml `suite: group:` is {group!r}; set one of {keys}"),
         ("marketplace block", bool(listing.get("category") and listing.get("homepage")),
          f"add to plugin.yml: `marketplace:` with `category:` and `homepage: {homepage}`"),
@@ -130,7 +131,7 @@ def checks(name: str, root: pathlib.Path) -> list[Check]:
         (f"{SECRET} secret", SECRET in secrets,
          f"run `shipyard dispatch-secret {name}` in your own terminal; it prompts "
          "for the PAT, so the value never goes through a session"),
-        (f"on {MANIFEST}", name in (manifest.get("plugins") or []),
+        (f"on {MANIFEST}", name in rostered,
          f"add `- {name}` to {MANIFEST} `plugins:` at its catalog position"),
         ("README section", readme.exists() and f"### [{name}](" in readme.read_text(),
          f"add a `### [{name}]({homepage})` section to {readme}"),

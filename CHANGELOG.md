@@ -12,6 +12,17 @@ are live while the projection shape is piloted: `v1` is the workflow-only shape,
 
 ## Unreleased
 
+### Added
+
+- **A roster entry can name a plugin's folder and keep it off the catalog
+  page.** `plugins.yml` takes a mapping beside a bare name:
+  `{name, path, catalog}`. `path:` points at the folder of the repository the
+  plugin's `plugin.yml` sits in, and `marketplace.json` publishes that plugin
+  as a `git-subdir` source, so Claude Code installs the folder alone.
+  `catalog: false` keeps a plugin out of `plugins.js` and the catalog's groups
+  while the marketplace still installs it. Any other key still fails the
+  roster.
+
 ### Fixed
 
 - **`validate` passes a plugin with files in `bin/`.** Since Claude Code

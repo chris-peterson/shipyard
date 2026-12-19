@@ -113,10 +113,38 @@ def test_a_scalar_plugins_value_is_not_iterated_as_characters(hub):
         _aggregate.roster(hub)
 
 
-def test_a_mapping_entry_is_rejected_rather_than_formatted_into_the_url(hub):
+def test_a_mapping_entry_with_a_stray_key_is_rejected_rather_than_formatted_into_the_url(hub):
     write_hub(hub, plugins=[{"name": "vendored", "source": "https://elsewhere/x.git"}])
+    with pytest.raises(SystemExit, match="sets source"):
+        _aggregate.roster(hub)
+
+
+def test_a_mapping_entry_without_a_name_is_rejected(hub):
+    write_hub(hub, plugins=[{"path": "plugin"}])
     with pytest.raises(SystemExit, match="takes plain names"):
         _aggregate.roster(hub)
+
+
+@pytest.mark.parametrize("path", ["/plugin", "../elsewhere", "plugin/../.."])
+def test_a_path_outside_the_repository_is_rejected(hub, path):
+    write_hub(hub, plugins=[{"name": "anchor", "path": path}])
+    with pytest.raises(SystemExit, match="must be a folder inside its repository"):
+        _aggregate.roster(hub)
+
+
+def test_a_catalog_flag_that_is_not_a_boolean_is_rejected(hub):
+    write_hub(hub, plugins=[{"name": "anchor", "catalog": "no"}])
+    with pytest.raises(SystemExit, match="catalog: must be true or false"):
+        _aggregate.roster(hub)
+
+
+def test_a_mapping_entry_resolves_like_a_bare_name(hub):
+    write_hub(hub, plugins=["anchor", {"name": "moor", "path": "plugin/", "catalog": False}])
+    assert _aggregate.roster(hub)[1] == ("moor", "https://github.com/chris-peterson/moor.git")
+    assert _aggregate.entries(hub)[1]["path"] == "plugin"
+    assert _aggregate.unlisted(hub) == {"moor"}
+    assert _aggregate.spoke_dir("moor", hub) == hub.parent / "moor" / "plugin"
+    assert _aggregate.spoke_dir("anchor", hub) == hub.parent / "anchor"
 
 
 def test_a_repeated_name_is_an_error(hub):
@@ -210,6 +238,34 @@ def test_missing_marketplace_identity_is_an_error(hub):
     (hub / "plugins.yml").write_text(yaml.safe_dump(manifest))
     with pytest.raises(SystemExit, match="missing description"):
         gen_marketplace_json.build(hub)
+
+
+def subdir_moor(hub, **entry):
+    """moor's plugin moved into a `plugin/` folder of its checkout, as shipyard's own is."""
+    write_hub(hub, plugins=["anchor", {"name": "moor", "path": "plugin", **entry}])
+    (hub.parent / "moor" / "plugin").mkdir()
+    (hub.parent / "moor" / "plugin.yml").rename(hub.parent / "moor" / "plugin" / "plugin.yml")
+
+
+def test_a_plugin_in_a_folder_of_its_repository_installs_as_git_subdir(hub):
+    subdir_moor(hub)
+    entries = json.loads(gen_marketplace_json.build(hub))["plugins"]
+    assert entries[0]["source"] == {
+        "source": "url", "url": "https://github.com/chris-peterson/anchor.git"}
+    assert entries[1]["source"] == {
+        "source": "git-subdir", "url": "https://github.com/chris-peterson/moor.git",
+        "path": "plugin"}
+    assert entries[1]["description"] == spoke()["description"]
+
+
+def test_an_unlisted_plugin_is_in_the_marketplace_but_not_the_catalog_page(hub):
+    subdir_moor(hub, catalog=False)
+    spec = spoke(name="moor")
+    del spec["suite"]
+    (hub.parent / "moor" / "plugin" / "plugin.yml").write_text(yaml.safe_dump(spec))
+    assert [e["name"] for e in json.loads(gen_marketplace_json.build(hub))["plugins"]] \
+        == ["anchor", "moor"]
+    assert list(plugins_of(gen_plugins_js.build(hub))) == ["anchor"]
 
 
 # ---- docs/plugins.js --------------------------------------------------------
