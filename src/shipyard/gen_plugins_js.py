@@ -25,14 +25,17 @@ from __future__ import annotations
 import json
 import pathlib
 
-from ._aggregate import components, groups, load_spokes
+from ._aggregate import components, groups, load_spokes, unlisted
 from ._common import plugin_root
 
 
 def build(root: str | pathlib.Path | None = None) -> str:
     named = components(root)
     plugins = {}
+    hidden = unlisted(root)
     for name, spec in load_spokes(root).items():
+        if name in hidden:
+            continue
         suite = spec.get("suite")
         if not suite:
             raise SystemExit(

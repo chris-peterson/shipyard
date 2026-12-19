@@ -181,6 +181,16 @@ Two design points carry most of the weight:
 
 **`source:` is a URL template, not a per-entry field.** The aggregator's sync step needs to know what to clone *before* any plugin is on disk. Resolving `https://github.com/{owner}/{name}.git` from the roster alone keeps `roster` readable with an empty workspace — which is what lets `marketplace.json` be purely downstream rather than doubling as the list of things to fetch.
 
+**A roster entry is a name, or a name with where it sits.** Most entries are a bare name. A mapping adds the two things only the roster can say about a plugin: `path:`, the folder its `plugin.yml` sits in when that isn't its repository's root, which `marketplace.json` publishes as a `git-subdir` source so Claude Code installs that folder alone; and `catalog: false`, for a plugin the marketplace installs but the catalog page leaves out, which then needs no `suite.group`. shipyard's own plugin is both: it lives in `plugin/`, and it's a tool for building the plugins rather than one of them.
+
+```yaml
+plugins:
+  - anchor
+  - name: shipyard
+    path: plugin
+    catalog: false
+```
+
 **A rostered plugin with no `plugin.yml` is a hard error.** The alternative — skipping it, or falling back to a stale local copy — would publish an incomplete catalog that looks complete. Unsynced plugins fail the build instead.
 
 The artifact log is the one derived input: a rolling record of each plugin's named skills, rules, and hooks that the aggregator's recorder writes from the plugins' git state. shipyard reads it when `plugins.yml` declares an `artifacts:` path, replaying its `+`/`-` tokens to get the current member set, so the catalog can't list a skill a plugin no longer ships. Component names are never declared, only derived.

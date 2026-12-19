@@ -12,4 +12,5 @@ license: MIT
 keywords: [plugins, marketplace, catalog, onboarding, claude-code]
 
 marketplace:
+  category: development
   homepage: https://chris-peterson.github.io/shipyard/#/

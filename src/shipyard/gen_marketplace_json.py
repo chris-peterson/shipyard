@@ -14,7 +14,7 @@ import json
 import pathlib
 
 from . import _validate
-from ._aggregate import MANIFEST, as_object, load_manifest, load_spoke, roster
+from ._aggregate import MANIFEST, as_object, entries, load_manifest, load_spoke
 from ._common import plugin_root
 
 SCHEMA = "https://anthropic.com/claude-code/marketplace.schema.json"
@@ -29,15 +29,23 @@ IDENTITY_FIELDS = ("name", "description", "owner")
 CROSS_MARKETPLACE = "allowCrossMarketplaceDependenciesOn"
 
 
+def _source(url: str, path: str) -> dict:
+    """A plugin at its repository's root installs from the repository; one in a
+    folder of it installs that folder alone, as Claude Code's ``git-subdir``."""
+    if path:
+        return {"source": "git-subdir", "url": url, "path": path}
+    return {"source": "url", "url": url}
+
+
 def _entry(name: str, url: str, root: str | pathlib.Path | None,
-           allowed: set[str]) -> dict:
+           allowed: set[str], path: str = "") -> dict:
     spec = load_spoke(name, root)
     marketplace = spec.get("marketplace") or {}
     entry = {
         "name": name,
         "description": spec["description"],
         "author": as_object(spec.get("author")),
-        "source": {"source": "url", "url": url},
+        "source": _source(url, path),
     }
     # category and homepage are optional in the marketplace schema; a plugin that
     # declares neither simply publishes without them.
@@ -85,8 +93,8 @@ def build(root: str | pathlib.Path | None = None) -> str:
     }
     if allowed:
         out[CROSS_MARKETPLACE] = allowed
-    out["plugins"] = [_entry(name, url, root, set(allowed))
-                      for name, url in roster(root)]
+    out["plugins"] = [_entry(e["name"], e["url"], root, set(allowed), e["path"])
+                      for e in entries(root)]
     return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
 
 

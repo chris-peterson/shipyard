@@ -22,8 +22,9 @@ plugin versions on its own line in `plugin/plugin.yml` (it started at 0.1.0),
 separate from the build tooling's `pyproject.toml`: bump it by hand when the
 plugin's skills or the CLI verbs they drive change. `shipyard release` leaves
 that version alone and regenerates `plugin/.claude-plugin/plugin.json` from it.
-Load it with `claude --plugin-dir plugin` or a rig pin; it isn't listed in a
-marketplace.
+The chris-peterson marketplace lists it as `shipyard@chris-peterson`, from
+this folder (`path: plugin`), and off the catalog page (`catalog: false`).
+Load a working copy with `claude --plugin-dir plugin` or a rig pin.
 
 Two verbs are for a person at a prompt rather than CI: `list` reads bridge.ai's
 published `catalog.json` (or builds it from `--root`), and `completions zsh`
