@@ -12,13 +12,14 @@ The declaration lives in plugin.yml, next to the `suite.cli` flag that already
 says a plugin ships one::
 
     cli:
-      invoke: node dist/cli.js     # or: python -m mytool, dotnet run --project …
+      invoke: node dist/cli.js     # or: bin/mytool, python3 scripts/mytool …
       engine: usage-lines          # or argparse; picks the help-output parser
       manifest: spec/v1/cli.yml    # where the projection lands
 
 ``invoke`` keeps shipyard engine-agnostic about *running* the CLI; ``engine``
 selects the parser, since every CLI framework formats help differently. Engines
-land one at a time as suite plugins need them.
+land one at a time as suite plugins need them. rig runs the same ``invoke`` as
+the user's command on PATH, from any directory, so it names a file in the plugin.
 
 Two properties are worth stating rather than assuming:
 

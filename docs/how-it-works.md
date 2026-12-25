@@ -80,6 +80,13 @@ Each generator reads a plugin's canonical source and writes a committed artifact
 
   `invoke` keeps shipyard engine-agnostic about *running* a CLI — it shells out to whatever you declare — while `engine` picks the parser, since a framework's help format is its own. A plugin that declares no `cli:` block is unaffected.
 
+  **`invoke` also runs the command for people, not only for CI.** [rig](https://chris-peterson.github.io/rig/#/pins) reads it to decide what a plugin's command on `PATH` runs: your checkout's copy while the plugin is pinned, the installed copy otherwise. So it has to work from any directory, and in an installed build as well as a checkout:
+
+  - **Name a file in the plugin**, relative to its root: `bin/widget`, `node dist/cli.js`, `python3 scripts/widget`. rig resolves that path against whichever copy it runs. A form that depends on the current directory, such as `python -m widget`, records a manifest here and leaves rig with nothing to run.
+  - **Point at what the release ships.** A path that exists only after a local build works in CI and is missing from an installed copy.
+
+  The command is named after the plugin. Where the two differ, add `name:` to the block; rig reads it, and shipyard ignores it.
+
   | `engine` | Reads | Invocations |
   |---|---|---|
   | `usage-lines` | a hand-written `Usage:` block, one invocation form per line | one |
