@@ -52,7 +52,7 @@ A marketplace or catalog site is the other kind of target. It declares a `plugin
 | `shipyard gen-artifacts-json` | the artifact log + the plugins' releases → `docs/artifacts.json` |
 | `shipyard gen-catalog-json` | the roster + the plugins' `plugin.yml` + the artifact log → `docs/catalog.json`, the catalog `shipyard list` reads |
 
-A plugin can also declare who it reaches and what it needs: a `relevance:` block under `marketplace:`, which asks Claude Code to suggest it to sessions whose work matches, and a top-level `dependencies:` list of plugins to install alongside it. Claude Code reads both and reports on neither, so shipyard rejects the shapes it would load and ignore — see [Suggestions and dependencies](suggestions-and-dependencies.md).
+A plugin can also declare who it reaches and what it needs: a `relevance:` block under `marketplace:`, which asks Claude Code to suggest it to sessions whose work matches, and top-level `dependencies:` and `optionalDependencies:` lists of plugins to install alongside it. Claude Code reads them all and reports on none, so shipyard rejects the shapes it would load and ignore — see [Suggestions and dependencies](suggestions-and-dependencies.md).
 
 `generate` dispatches on the manifest at `--root`, so one verb covers both kinds of target.
 

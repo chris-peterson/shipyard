@@ -10,6 +10,17 @@ shipyard is pinned by ref, so a version here is a tag you can point `uses:` at.
 are live while the projection shape is piloted: `v1` is the workflow-only shape,
 `v2` is everything below.
 
+## Unreleased
+
+### Added
+
+- **A plugin can declare optional dependencies.** A top-level
+  `optionalDependencies:` in `plugin.yml` projects into `plugin.json`, taking
+  the same entries as `dependencies:`. Claude Code 2.1.331 and later installs
+  those plugins too, and the user can disable or uninstall each one on its own.
+  They get the checks `dependencies:` gets, the marketplace allowlist included,
+  and a plugin listed in both fails the projection.
+
 ## 2.15.0
 
 ### Added

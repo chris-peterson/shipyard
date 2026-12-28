@@ -196,7 +196,9 @@ def relevance_errors(relevance, where: str = "/relevance") -> list[str]:
 
 def dependency_errors(dependencies, plugin: str, allowed: set[str] | None = None,
                       where: str = "/dependencies") -> list[str]:
-    """Violations in one plugin's hard `dependencies` list.
+    """Violations in one plugin's `dependencies` or `optionalDependencies` list.
+
+    The two take the same entries, so `where` names which one is being read.
 
     `allowed` is the root marketplace's `allowCrossMarketplaceDependenciesOn`,
     which only the aggregator knows; pass None from a plugin repo to skip that
@@ -241,14 +243,36 @@ def dependency_errors(dependencies, plugin: str, allowed: set[str] | None = None
             elif allowed is not None and market not in allowed:
                 errors.append(
                     f"{at}/marketplace names {market!r}, which the marketplace does "
-                    f"not list in allowCrossMarketplaceDependenciesOn — installing "
-                    f"{plugin} would fail with a cross-marketplace error")
+                    f"not list in allowCrossMarketplaceDependenciesOn — Claude Code "
+                    f"refuses to install it alongside {plugin}")
 
     if plugin in names:
         errors.append(f"{where} lists {plugin} itself")
     for name in sorted({n for n in names if names.count(n) > 1}):
         errors.append(f"{where} lists {name} more than once")
     return errors
+
+
+def _dependency_names(dependencies) -> set[str]:
+    """The plugins a list names, whichever form each entry takes. An entry too
+    malformed to name one is `dependency_errors`' to report."""
+    if not isinstance(dependencies, list):
+        return set()
+    names = (dep.get("name") if isinstance(dep, dict) else dep
+             for dep in dependencies)
+    return {n.partition("@")[0] for n in names if isinstance(n, str) and n}
+
+
+def overlap_errors(spec: dict) -> list[str]:
+    """Plugins one plugin.yml lists as both required and optional.
+
+    Claude Code installs such a plugin as a required dependency and refuses to
+    disable it, so the optional entry promises a choice the user doesn't get.
+    """
+    both = (_dependency_names(spec.get("dependencies"))
+            & _dependency_names(spec.get("optionalDependencies")))
+    return [f"/optionalDependencies lists {name}, which /dependencies already "
+            f"requires — keep it in one" for name in sorted(both)]
 
 
 def listing_url_errors(spec: dict) -> list[str]:

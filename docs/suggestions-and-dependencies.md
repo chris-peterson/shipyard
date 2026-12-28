@@ -1,10 +1,11 @@
 # Suggestions and dependencies
 
-Two blocks in `plugin.yml` are read by Claude Code and by nothing else: a
+Two kinds of block in `plugin.yml` are read by Claude Code and by nothing else: a
 `relevance` block, which asks Claude Code to offer the plugin to sessions whose
-work matches it, and a `dependencies` list, which names the plugins it installs
-alongside. Both reach Claude Code through generated manifests, so shipyard
-projects them the same way it projects everything else.
+work matches it, and the `dependencies` and `optionalDependencies` lists, which
+name the plugins it installs alongside. All of them reach Claude Code through
+generated manifests, so shipyard projects them the same way it projects
+everything else.
 
 What sets them apart is the feedback. A description with a typo in it is visible
 on the catalog card; a signal name with a typo in it is *ignored at load time*,
@@ -77,22 +78,46 @@ disabling one is refused while this plugin still needs it. Without a `version`, 
 dependency follows its marketplace's latest, so an upstream release can change it
 underneath you; a range holds it at a tested line until you widen it.
 
+### Optional dependencies
+
+`optionalDependencies` takes the same entries and installs the same way, but the
+plugin keeps working without them. It suits a plugin that makes one feature
+better, such as a design helper that a report writer uses to lay out its PDFs:
+
+```yaml
+optionalDependencies:
+  - page-designer               # without it, PDFs use a plain layout
+```
+
+Each one can be disabled or uninstalled on its own, and one the user removed
+stays removed when the plugin updates. One that can't be installed is left out
+with a note, and the plugin installs anyway. Adding an entry in a release
+installs it for existing users when they update.
+
+It needs Claude Code 2.1.331. Before 2.1.333, the first session on a new machine
+often installed only one of a plugin's optional dependencies.
+
+List a plugin in `dependencies` or `optionalDependencies`, not both. Claude Code
+would treat it as required and refuse to disable it, so shipyard rejects the
+overlap.
+
 ### These are not the doc site's dependency edges
 
 `suite.dependencies` is a different field describing a different relationship,
 and the two never mix:
 
-| | `dependencies:` | `suite.dependencies:` |
-|---|---|---|
-| Read by | Claude Code | the doc site's graph |
-| Projects into | `plugin.json` | `docs/deps.json` |
-| On install | installs the dependency | nothing |
-| If absent | the plugin is disabled | the plugin works, one path unavailable |
-| Names | a plugin in a marketplace | anything, including tools the roster doesn't carry |
+| | `dependencies:` | `optionalDependencies:` | `suite.dependencies:` |
+|---|---|---|---|
+| Read by | Claude Code | Claude Code | the doc site's graph |
+| Projects into | `plugin.json` | `plugin.json` | `docs/deps.json` |
+| On install | installs the dependency | installs the dependency | nothing |
+| If absent | the plugin is disabled | the plugin works, one path unavailable | the plugin works, one path unavailable |
+| Names | a plugin in a marketplace | a plugin in a marketplace | anything, including tools the roster doesn't carry |
 
 A preferred diff backend or an optional route tracker is a soft edge: the plugin
-runs without it. Declaring one as a hard dependency would install a second plugin
-on everyone who wanted the first.
+runs without it. `optionalDependencies` still installs it on everyone who wanted
+the first plugin, so use it where most of them would want both, and
+`suite.dependencies` where the doc site should only mention it.
 
 ### Depending across marketplaces
 
@@ -105,9 +130,9 @@ allowCrossMarketplaceDependenciesOn:
   - acme-shared
 ```
 
-shipyard checks each plugin's `marketplace:` dependency field against that list
-while generating the manifest, so a dependency that would fail at install fails
-at projection instead.
+shipyard checks the `marketplace:` field in both of a plugin's dependency lists
+against it while generating the manifest, so a dependency Claude Code would
+refuse to install fails at projection instead.
 
 ### A proxied copy never satisfies a dependency
 
@@ -119,11 +144,16 @@ dependent plugin disabled with `Dependency "<name>@<marketplace>" is not
 installed`, and the copy Claude Code auto-installs to fix it loads the plugin a
 second time.
 
-Claude Code has no optional dependency and no "from any marketplace" form, so
-declare a hard dependency only on a plugin whose users always install it from
-the same marketplace as yours. When a sibling is also published through a
-proxy, leave it out of `dependencies:` and list it under `suite.dependencies:`,
-so the doc site still tells users to install it.
+An optional dependency never disables the dependent plugin, but it does install
+that second copy, and both load until the user uninstalls one. An uninstalled
+copy stays out on later updates.
+
+Claude Code has no "from any marketplace" form, so declare a hard dependency
+only on a plugin whose users always install it from the same marketplace as
+yours. When a sibling is also published through a proxy, leave it out of
+`dependencies:`, weigh the second copy before adding it to
+`optionalDependencies:`, and list it under `suite.dependencies:` either way, so
+the doc site still tells users to install it.
 
 ### Version constraints need release tags shipyard does not write yet
 
@@ -153,6 +183,7 @@ marketplace manifest and catches a good deal on its own. The split:
 | A misspelled key on a dependency object | passes | error |
 | A dependency on an unallowlisted marketplace | passes | error |
 | A plugin depending on itself, or twice on one plugin | passes | error |
+| A plugin listed as both required and optional | passes | error |
 
 The warning rows are the ones worth the duplication: a warning is only as good
 as the `--strict` run that reads it, and the shape it describes has no other

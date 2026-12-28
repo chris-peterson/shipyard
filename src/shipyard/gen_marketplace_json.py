@@ -71,6 +71,15 @@ def _entry(name: str, url: str, root: str | pathlib.Path | None,
         _validate.raise_if(
             _validate.dependency_errors(spec["dependencies"], name, allowed),
             f"{name}/plugin.yml declares dependencies Claude Code cannot resolve:")
+    if "optionalDependencies" in spec:
+        _validate.raise_if(
+            _validate.dependency_errors(spec["optionalDependencies"], name, allowed,
+                                        where="/optionalDependencies"),
+            f"{name}/plugin.yml declares optionalDependencies Claude Code cannot "
+            f"resolve:")
+    _validate.raise_if(
+        _validate.overlap_errors(spec),
+        f"{name}/plugin.yml lists a plugin as both required and optional:")
     return entry
 
 

@@ -32,6 +32,7 @@ PACKAGING_FIELDS = (
     "privacyPolicyUrl",
     "termsOfServiceUrl",
     "dependencies",
+    "optionalDependencies",
 )
 
 
@@ -43,6 +44,16 @@ def build(root: str | pathlib.Path | None = None) -> str:
         _validate.raise_if(
             _validate.dependency_errors(spec["dependencies"], spec.get("name", "")),
             "plugin.yml declares dependencies Claude Code cannot resolve:")
+    if "optionalDependencies" in spec:
+        # Same shape as dependencies (Claude Code 2.1.331): installed with this
+        # plugin, but each can be disabled or uninstalled on its own.
+        _validate.raise_if(
+            _validate.dependency_errors(spec["optionalDependencies"],
+                                        spec.get("name", ""),
+                                        where="/optionalDependencies"),
+            "plugin.yml declares optionalDependencies Claude Code cannot resolve:")
+    _validate.raise_if(_validate.overlap_errors(spec),
+                       "plugin.yml lists a plugin as both required and optional:")
     _validate.raise_if(_validate.listing_url_errors(spec),
                        "plugin.yml declares listing URLs that are not URLs:")
     out = {}

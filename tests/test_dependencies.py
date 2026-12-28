@@ -90,10 +90,45 @@ def test_soft_suite_dependencies_are_not_hard_dependencies(hub):
     assert "dependencies" not in json.loads(gen_plugin_json.build(spoke))
 
 
+def test_optional_dependencies_reach_plugin_json(hub):
+    """Claude Code 2.1.331: installed with the plugin, but each can be disabled
+    or uninstalled on its own. Dropping the field would silently make them
+    never install."""
+    spoke = write_spoke(hub, dependencies=["audit-logger"],
+                        optionalDependencies=["revdiff"])
+    out = json.loads(gen_plugin_json.build(spoke))
+    assert out["optionalDependencies"] == ["revdiff"]
+    assert list(out)[-2:] == ["dependencies", "optionalDependencies"]
+
+
+def test_a_bad_optional_dependency_is_rejected(hub):
+    spoke = write_spoke(hub, optionalDependencies=[{"name": "dep", "version": "~>2.1.0"}])
+    with pytest.raises(SystemExit,
+                       match=r"(?s)optionalDependencies Claude Code cannot resolve.*optionalDependencies/0"):
+        gen_plugin_json.build(spoke)
+
+
 def test_a_bad_dependency_names_the_plugin_and_the_field(hub):
     spoke = write_spoke(hub, dependencies=[{"name": "dep", "version": "~>2.1.0"}])
     with pytest.raises(SystemExit, match=r"(?s)dependencies Claude Code cannot resolve.*version"):
         gen_plugin_json.build(spoke)
+
+
+@pytest.mark.parametrize("required, optional", [
+    ("dep", "dep"),
+    ("dep", {"name": "dep"}),
+    ({"name": "dep", "version": "^2"}, "dep@acme-shared"),
+])
+def test_a_plugin_both_required_and_optional_is_rejected(hub, required, optional):
+    """Claude Code treats it as required and refuses to disable it, so the
+    optional entry is a promise the install doesn't keep."""
+    spoke = write_spoke(hub, dependencies=["audit-logger", required],
+                        optionalDependencies=[optional, "revdiff"])
+    expected = r"(?s)both required and optional.*lists dep, which /dependencies"
+    with pytest.raises(SystemExit, match=expected):
+        gen_plugin_json.build(spoke)
+    with pytest.raises(SystemExit, match=expected):
+        gen_marketplace_json.build(hub)
 
 
 # ---- what the manifest validator lets through -------------------------------
@@ -140,15 +175,18 @@ def test_dependencies_that_are_not_a_list_are_rejected():
 
 # ---- the cross-marketplace allowlist ----------------------------------------
 
-def test_an_unallowlisted_marketplace_is_rejected(hub):
-    write_spoke(hub, dependencies=[{"name": "dep", "marketplace": "acme-shared"}])
-    with pytest.raises(SystemExit, match="(?s)allowCrossMarketplaceDependenciesOn"):
+@pytest.mark.parametrize("field", ["dependencies", "optionalDependencies"])
+def test_an_unallowlisted_marketplace_is_rejected(hub, field):
+    write_spoke(hub, **{field: [{"name": "dep", "marketplace": "acme-shared"}]})
+    with pytest.raises(SystemExit,
+                       match=f"(?s)/{field}/0.*allowCrossMarketplaceDependenciesOn"):
         gen_marketplace_json.build(hub)
 
 
-def test_an_allowlisted_marketplace_passes_and_is_published(hub):
+@pytest.mark.parametrize("field", ["dependencies", "optionalDependencies"])
+def test_an_allowlisted_marketplace_passes_and_is_published(hub, field):
     write_hub(hub, allowCrossMarketplaceDependenciesOn=["acme-shared"])
-    write_spoke(hub, dependencies=[{"name": "dep", "marketplace": "acme-shared"}])
+    write_spoke(hub, **{field: [{"name": "dep", "marketplace": "acme-shared"}]})
     out = json.loads(gen_marketplace_json.build(hub))
     assert out["allowCrossMarketplaceDependenciesOn"] == ["acme-shared"]
 
